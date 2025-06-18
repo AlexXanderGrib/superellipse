@@ -1,8 +1,11 @@
 export type Point = { x: number; y: number };
 
+const DECIMALS = 3;
+const scale = 10 ** DECIMALS;
+
 function makePathPart({ x, y }: Point, index: number, points: Point[]): string {
-	x = Math.round(x * 1000) / 1000;
-	y = Math.round(y * 1000) / 1000;
+	x = Math.round(x * scale) / scale;
+	y = Math.round(y * scale) / scale;
 
 	if (index === 0) {
 		return `M${x},${y}`;
