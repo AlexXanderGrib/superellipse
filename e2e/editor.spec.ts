@@ -122,3 +122,36 @@ test('copies the edited SVG and keeps export controls visible on short desktops'
 	await page.keyboard.press('0');
 	await expect(page.getByText('100%')).toBeVisible();
 });
+
+test.describe('mobile touch controls', () => {
+	test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+	test('tapping a preset shows only the selected style', async ({ page }) => {
+		const star = page.getByRole('button', { name: 'Star', exact: true });
+		const circle = page.getByRole('button', { name: 'Circle', exact: true });
+		const selectedColor = await page
+			.getByRole('button', { name: 'Round', exact: true })
+			.locator('span')
+			.evaluate((el) => getComputedStyle(el).backgroundColor);
+		await star.tap();
+		await expect(star).toHaveAttribute('aria-pressed', 'true');
+		await expect(star).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)');
+		await expect(star.locator('span')).toHaveCSS('background-color', selectedColor);
+		await circle.tap();
+		await expect(star).toHaveAttribute('aria-pressed', 'false');
+		await expect(circle).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.locator('#power')).toHaveValue('2');
+	});
+
+	test('changing viewport height mid-scroll keeps the presets in place', async ({ page }) => {
+		const top = () => page.locator('.presets').evaluate((el) => el.getBoundingClientRect().top);
+		await page.evaluate(() => window.scrollTo(0, 160));
+		const before = await top();
+		for (const height of [770, 844]) {
+			await page.setViewportSize({ width: 390, height });
+			expect(await top()).toBeCloseTo(before, 0);
+			expect(await page.evaluate(() => scrollY)).toBe(160);
+		}
+		await expect(page.locator('html')).toHaveCSS('overscroll-behavior-y', 'none');
+	});
+});

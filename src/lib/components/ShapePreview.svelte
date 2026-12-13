@@ -71,8 +71,7 @@
 		onlostpointercapture={() => (drag = undefined)}
 	>
 		<svg
-			width={76 * zoom + '%'}
-			height={74 * zoom + '%'}
+			style:--zoom={zoom}
 			viewBox={'0 0 ' + shape.width + ' ' + shape.height}
 			style:transform={'translate(' + offset.x + 'px,' + offset.y + 'px)'}
 			role="img"
@@ -197,6 +196,8 @@
 		visibility: hidden;
 	}
 	.surface svg {
+		width: calc(76% * var(--zoom));
+		height: calc(74% * var(--zoom));
 		overflow: visible;
 		pointer-events: none;
 		flex: none;
@@ -254,11 +255,12 @@
 	}
 	@media (max-width: 740px) {
 		.stage {
-			height: clamp(290px, 44svh, 460px);
+			/* Keep the controls in place when the mobile browser chrome resizes. */
+			height: clamp(290px, 95vw, 460px);
 		}
 		.floating button {
-			height: 28px;
-			min-width: 28px;
+			height: 36px;
+			min-width: 36px;
 		}
 		.percent {
 			width: 44px;
@@ -270,8 +272,15 @@
 			right: var(--edge);
 			height: 38px;
 		}
-		.surface {
-			transform: scale(0.88);
+		.surface svg {
+			/* Reserve space for both toolbars without scaling the pan gestures. */
+			width: calc(70% * var(--zoom));
+			height: calc((100% - 132px) * var(--zoom));
+		}
+	}
+	@media (max-width: 740px) and (orientation: landscape) {
+		.stage {
+			height: 290px;
 		}
 	}
 </style>

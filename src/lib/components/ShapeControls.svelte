@@ -412,6 +412,12 @@
 		display: block;
 		text-align: left;
 	}
+	@media (max-width: 365px) {
+		.paint {
+			grid-template-columns: 48px minmax(0, 1fr) 68px;
+			gap: 8px;
+		}
+	}
 	@media (max-height: 780px) and (min-width: 741px) {
 		.power {
 			margin: 12px 0 2px;

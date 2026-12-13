@@ -36,6 +36,8 @@
 		gap: 5px;
 	}
 	button {
+		-webkit-tap-highlight-color: transparent;
+		touch-action: manipulation;
 		background: none !important;
 		display: grid;
 		gap: 5px;
@@ -54,8 +56,10 @@
 		height: 42px;
 		color: var(--icon);
 	}
-	button:hover span {
-		background: var(--hover);
+	@media (hover: hover) and (pointer: fine) {
+		button:hover span {
+			background: var(--hover);
+		}
 	}
 	button[aria-pressed='true'] span {
 		background: var(--tint);

@@ -214,8 +214,8 @@
 	}
 	@media (max-width: 740px) {
 		.editor {
+			display: block;
 			height: auto;
-			min-height: 100dvh;
 		}
 		main {
 			display: block;
@@ -229,6 +229,10 @@
 			height: 58px;
 			padding: 0 12px;
 			gap: 2px;
+		}
+		header button {
+			min-width: 36px;
+			height: 36px;
 		}
 		h1 {
 			font-size: 17px;
@@ -255,7 +259,7 @@
 			display: none;
 		}
 		header button {
-			min-width: 28px;
+			min-width: 32px;
 		}
 	}
 	@media (max-height: 780px) and (min-width: 741px) {

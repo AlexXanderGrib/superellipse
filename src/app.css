@@ -75,9 +75,15 @@ button {
 		background 0.12s,
 		color 0.12s;
 }
-button:hover:enabled {
-	background: var(--hover);
-	color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+	button:hover:enabled {
+		background: var(--hover);
+		color: var(--ink);
+	}
+	button.primary:hover:enabled {
+		background: #005bde;
+		color: white;
+	}
 }
 button:disabled {
 	opacity: 0.36;
@@ -101,10 +107,6 @@ button.primary {
 	font-size: 14px;
 	font-weight: 590;
 	border-radius: 10px;
-}
-button.primary:hover:enabled {
-	background: #005bde;
-	color: white;
 }
 button.plain {
 	height: 28px;
@@ -227,8 +229,14 @@ dialog::backdrop {
 	}
 }
 @media (max-width: 740px) {
+	:root {
+		overscroll-behavior-y: none;
+	}
 	aside section {
 		padding: 22px max(18px, calc((100vw - 460px) / 2));
+	}
+	aside section:last-child {
+		padding-bottom: calc(22px + env(safe-area-inset-bottom));
 	}
 	input,
 	select,
