@@ -1,0 +1,277 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { Tween, prefersReducedMotion } from 'svelte/motion';
+	import { cubicOut } from 'svelte/easing';
+	import Grid from '@lucide/svelte/icons/grid-2x2';
+	import SquareDashed from '@lucide/svelte/icons/square-dashed';
+	import Minus from '@lucide/svelte/icons/minus';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Maximize from '@lucide/svelte/icons/maximize';
+	import type { Shape } from '../../routes/schema';
+	import { svgSize, fillFor, pathFor } from '../../svg';
+
+	let { shape, animatePower }: { shape: Shape; animatePower: boolean } = $props();
+	let grid = $state(true);
+	let outline = $state(false);
+	let zoom = $state(1);
+	const power = new Tween(
+		untrack(() => shape.power),
+		{ easing: cubicOut }
+	);
+	$effect.pre(() => {
+		power.set(shape.power, { duration: animatePower && !prefersReducedMotion.current ? 150 : 0 });
+	});
+	const exportPath = $derived(pathFor(shape));
+	const path = $derived(
+		!animatePower || power.current === shape.power
+			? exportPath
+			: pathFor({ ...shape, power: power.current })
+	);
+	const size = $derived(svgSize(shape, exportPath));
+	let offset = $state({ x: 0, y: 0 });
+	let drag = $state<{ x: number; y: number }>();
+	function reset() {
+		zoom = 1;
+		offset = { x: 0, y: 0 };
+	}
+	function changeZoom(delta: number) {
+		zoom = Math.max(0.25, Math.min(4, zoom + delta));
+		if (zoom <= 1) offset = { x: 0, y: 0 };
+	}
+	function key(event: KeyboardEvent) {
+		if (
+			event.ctrlKey ||
+			event.metaKey ||
+			document.querySelector('dialog[open]') ||
+			event.target instanceof HTMLInputElement ||
+			event.target instanceof HTMLSelectElement
+		)
+			return;
+		if (['+', '='].includes(event.key)) changeZoom(0.25);
+		if (event.key === '-') changeZoom(-0.25);
+		if (event.key === '0') reset();
+	}
+</script>
+
+<svelte:window onkeydown={key} />
+<section class="stage" class:grid aria-label="Shape preview">
+	<div
+		class="surface"
+		class:pan={zoom > 1}
+		role="presentation"
+		onpointerdown={(e) => {
+			if (zoom > 1) {
+				e.currentTarget.setPointerCapture(e.pointerId);
+				drag = { x: e.clientX - offset.x, y: e.clientY - offset.y };
+			}
+		}}
+		onpointermove={(e) => {
+			if (drag) offset = { x: e.clientX - drag.x, y: e.clientY - drag.y };
+		}}
+		onlostpointercapture={() => (drag = undefined)}
+	>
+		<svg
+			width={76 * zoom + '%'}
+			height={74 * zoom + '%'}
+			viewBox={'0 0 ' + shape.width + ' ' + shape.height}
+			style:transform={'translate(' + offset.x + 'px,' + offset.y + 'px)'}
+			role="img"
+			aria-label={'Superellipse, power ' + shape.power}
+		>
+			{#if shape.image}
+				<defs><clipPath id="preview-mask"><path d={path} /></clipPath></defs>
+				<image
+					width={shape.width}
+					height={shape.height}
+					href={shape.image}
+					clip-path="url(#preview-mask)"
+					preserveAspectRatio="xMidYMid slice"
+				/>
+			{/if}
+			<path
+				d={path}
+				fill={fillFor(shape)}
+				stroke={shape.stroke}
+				stroke-width={shape.weight}
+				stroke-linejoin="round"
+			/>
+			{#if outline}
+				<rect
+					width="100%"
+					height="100%"
+					fill="none"
+					stroke="var(--ink)"
+					stroke-width="1"
+					vector-effect="non-scaling-stroke"
+					stroke-dasharray="5 5"
+				/>
+				<ellipse
+					cx="50%"
+					cy="50%"
+					rx="50%"
+					ry="50%"
+					fill="none"
+					stroke="var(--ink)"
+					stroke-width="1"
+					vector-effect="non-scaling-stroke"
+					stroke-dasharray="5 5"
+				/>
+			{/if}
+		</svg>
+	</div>
+	<div class="floating layers">
+		<button
+			title="Checkerboard background"
+			aria-label="Checkerboard background"
+			aria-pressed={grid}
+			onclick={() => (grid = !grid)}><Grid /></button
+		>
+		<button
+			title="Reference outlines"
+			aria-label="Reference outlines"
+			aria-pressed={outline}
+			onclick={() => (outline = !outline)}><SquareDashed /></button
+		>
+	</div>
+	<div class="floating zoom">
+		<button
+			title="Zoom out (−)"
+			aria-label="Zoom out"
+			disabled={zoom <= 0.25}
+			onclick={() => changeZoom(-0.25)}><Minus /></button
+		>
+		<button class="percent" title="Reset zoom" onclick={reset}>{Math.round(zoom * 100)}%</button>
+		<button
+			title="Zoom in (+)"
+			aria-label="Zoom in"
+			disabled={zoom >= 4}
+			onclick={() => changeZoom(0.25)}><Plus /></button
+		>
+		<span class="divider"></span>
+		<button title="Fit to canvas (0)" aria-label="Fit to canvas" onclick={reset}
+			><Maximize /></button
+		>
+	</div>
+	<div class="floating stats">
+		{shape.width} × {shape.height} px <span class="divider"></span> SVG · {size > 1e6
+			? (size / 1e6).toFixed(1) + ' MB'
+			: (size / 1000).toFixed(1) + ' KB'}
+	</div>
+</section>
+
+<style>
+	.stage {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		background: var(--canvas);
+		--edge: 24px;
+		min-height: 0;
+	}
+	.grid {
+		background-image: conic-gradient(
+			var(--tile) 25%,
+			transparent 0 50%,
+			var(--tile) 0 75%,
+			transparent 0
+		);
+		background-size: 32px 32px;
+		background-position: center;
+	}
+	.surface {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		grid-template-columns: 100%;
+		grid-template-rows: 100%;
+	}
+	.pan {
+		cursor: grab;
+		touch-action: none;
+	}
+	.pan:active {
+		cursor: grabbing;
+	}
+	:global(html[data-loading-shape]) .surface svg {
+		visibility: hidden;
+	}
+	.surface svg {
+		overflow: visible;
+		pointer-events: none;
+		flex: none;
+	}
+	.floating {
+		display: flex;
+		align-items: center;
+		position: absolute;
+		gap: 2px;
+		border-radius: 11px;
+		padding: 4px;
+		background: var(--paper);
+		border: 1px solid var(--border);
+		box-shadow:
+			0 2px 6px #202f4d0a,
+			0 1px 2px #202f4d05;
+	}
+	.layers {
+		left: var(--edge);
+		top: var(--edge);
+	}
+	.zoom {
+		right: var(--edge);
+		bottom: var(--edge);
+	}
+	.percent {
+		font-size: 13px;
+		width: 55px;
+		font-weight: 550;
+		font-variant-numeric: tabular-nums;
+	}
+	.stats {
+		left: var(--edge);
+		bottom: var(--edge);
+		color: var(--muted);
+		font-size: 12px;
+		gap: 12px;
+		font-weight: 500;
+		height: 42px;
+		padding: 0 14px;
+	}
+	.zoom .divider {
+		margin: 0 4px;
+	}
+	@media (max-width: 900px) {
+		.stage {
+			--edge: 12px;
+		}
+		.stats {
+			height: 32px;
+			gap: 6px;
+			padding: 0 8px;
+			font-size: 11px;
+		}
+	}
+	@media (max-width: 740px) {
+		.stage {
+			height: clamp(290px, 44svh, 460px);
+		}
+		.floating button {
+			height: 28px;
+			min-width: 28px;
+		}
+		.percent {
+			width: 44px;
+		}
+		.stats {
+			top: var(--edge);
+			bottom: auto;
+			left: auto;
+			right: var(--edge);
+			height: 38px;
+		}
+		.surface {
+			transform: scale(0.88);
+		}
+	}
+</style>

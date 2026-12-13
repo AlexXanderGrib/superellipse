@@ -1,192 +1,266 @@
 <script lang="ts">
-	import { generate } from '../ellipse';
-	import { copy, download } from '../save';
-	import { draw, drawClipPath } from '../svg';
-	import { derived, writable } from 'svelte/store';
-	import { Input } from '$lib/components/ui/input';
-	import { Card, CardHeader, CardTitle } from '$lib/components/ui/card';
-	import CardContent from '$lib/components/ui/card/card-content.svelte';
-	import Button from '$lib/components/ui/button/button.svelte';
-	import DownloadIcon from '@lucide/svelte/icons/download';
-	import ClipboardCopyIcon from '@lucide/svelte/icons/clipboard-copy';
+	import { onMount, tick } from 'svelte';
+	import Undo from '@lucide/svelte/icons/undo-2';
+	import Redo from '@lucide/svelte/icons/redo-2';
+	import Sun from '@lucide/svelte/icons/sun';
+	import Moon from '@lucide/svelte/icons/moon';
+	import Link from '@lucide/svelte/icons/link';
+	import ShapeControls from '$lib/components/ShapeControls.svelte';
+	import ShapePreview from '$lib/components/ShapePreview.svelte';
+	import ExportPanel from '$lib/components/ExportPanel.svelte';
+	import { defaults, settings, shareURL, readURL, type Shape } from './schema';
 
-	const defaults = { width: 512, height: 512, power: 5 };
-	const formData = writable({ ...defaults });
-
-	const points = derived(formData, (v) => generate(v.width, v.height, v.power));
-	const display = derived([formData, points], ([v, points]) => draw(v.width, v.height, points));
-
-	const files = derived([formData, points], ([v, points]) => [
-		{
-			mime: 'image/svg+xml',
-			name: `superellipse-${v.width}x${v.height}-${v.power}.svg`,
-			description: 'Download as SVG',
-			content: () => draw(v.width, v.height, points)
-		},
-		{
-			mime: 'image/svg+xml',
-			name: `superellipse-clip-path-${v.width}x${v.height}-${v.power}.svg`,
-			description: 'CSS clip path SVG mask',
-			content: () => drawClipPath(v.width, v.height, points)
+	let shape = $state.raw<Shape>(defaults);
+	let past = $state.raw<Shape[]>([]);
+	let future = $state.raw<Shape[]>([]);
+	let group: string | undefined;
+	let lastEdit = 0;
+	let dark = $state(false);
+	let animatePower = $state(false);
+	let message = $state('');
+	let timer: ReturnType<typeof setTimeout>;
+	let linkDialog: HTMLDialogElement;
+	let link = $state('');
+	function notify(text: string) {
+		clearTimeout(timer);
+		message = text;
+		timer = setTimeout(() => (message = ''), 3200);
+	}
+	function change(patch: Partial<Shape>, key?: string) {
+		const next = { ...shape, ...patch };
+		if (
+			!settings(next) ||
+			Object.keys(patch).every((k) => shape[k as keyof Shape] === next[k as keyof Shape])
+		)
+			return;
+		const now = Date.now();
+		if (!key || group !== key || now - lastEdit > 600) past = [...past.slice(-49), shape];
+		animatePower = key !== 'power';
+		group = key;
+		lastEdit = now;
+		future = [];
+		shape = next;
+	}
+	function navigate(redo = false) {
+		const from = redo ? future : past;
+		if (!from.length) return;
+		if (redo) {
+			past = [...past, shape];
+			future = from.slice(0, -1);
+		} else {
+			future = [...future, shape];
+			past = from.slice(0, -1);
 		}
-	]);
+		animatePower = true;
+		group = undefined;
+		shape = from[from.length - 1];
+	}
+	function key(event: KeyboardEvent) {
+		if (
+			!(event.metaKey || event.ctrlKey) ||
+			document.querySelector('dialog[open]') ||
+			(event.target instanceof HTMLInputElement && ['text', 'number'].includes(event.target.type))
+		)
+			return;
+		if (['z', 'y'].includes(event.key.toLowerCase())) {
+			event.preventDefault();
+			navigate(event.shiftKey || event.key.toLowerCase() === 'y');
+		}
+	}
+	async function share() {
+		link = shareURL(new URL(location.href), shape);
+		try {
+			await navigator.clipboard.writeText(link);
+			notify(shape.image ? 'Link copied without the local image' : 'Link copied to clipboard');
+		} catch {
+			linkDialog.showModal();
+		}
+	}
+	function theme() {
+		dark = document.documentElement.classList.toggle('dark');
+		document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = dark
+			? '#191c23'
+			: '#ffffff';
+		try {
+			localStorage.setItem('superellipse:theme', dark ? 'dark' : 'light');
+		} catch {
+			notify('Theme changed for this session');
+		}
+	}
+	onMount(() => {
+		dark = document.documentElement.classList.contains('dark');
+		if (location.search) {
+			shape = readURL(new URL(location.href));
+			tick().then(() => delete document.documentElement.dataset.loadingShape);
+		}
+		return () => clearTimeout(timer);
+	});
 </script>
 
-<div class="px-2 py-6">
-	<Card class="max-w-xl mx-auto">
-		<CardContent>
-			<div class="svg-container max-w-lg pb-2">
-				{@html $display}
-			</div>
-
-			<form class="flex flex-col gap-2 items-stretch">
-				<div>
-					<label for="power">Power (N)</label>
-					<Input
-						id="power"
-						bind:value={$formData.power}
-						type="number"
-						min="0.01"
-						max="10"
-						step="0.01"
-						list="power-suggestions"
-					/>
-					<input
-						bind:value={$formData.power}
-						type="range"
-						min="0.01"
-						max="10"
-						step="0.01"
-						list="power-suggestions"
-						class="w-full"
-					/>
-					<datalist id="power-suggestions">
-						<option value="0.5">Star</option>
-						<option value="1">Diamond</option>
-						<option value="2">Circle</option>
-						<option value="3"></option>
-						<option value="4"></option>
-						<option value="5"></option>
-						<option value="6"></option>
-						<option value="7"></option>
-						<option value="8"></option>
-						<option value="9"></option>
-						<option value="10"></option>
-					</datalist>
-				</div>
-
-				<div class="flex gap-2">
-					<div class="flex-1">
-						<label for="width">Width</label>
-						<Input
-							id="width"
-							bind:value={$formData.width}
-							type="number"
-							min="16"
-							max="2048"
-							step="1"
-						/>
-					</div>
-					<div class="flex-1">
-						<label for="height">Height</label>
-						<Input
-							id="height"
-							bind:value={$formData.height}
-							type="number"
-							min="16"
-							max="2048"
-							step="1"
-						/>
-					</div>
-				</div>
-
-				<section>
-					<h3>Files</h3>
-					<div class="flex flex-col gap-2">
-						{#each $files as file (file.name)}
-							<div class="border flex gap-1 rounded-lg p-2">
-								<div class="flex flex-col w-full">
-									<h3 class="font-bold leading-5">{file.name}</h3>
-									<span class="text-sm text-muted-foreground leading-4">{file.description}</span>
-								</div>
-								<Button
-									variant="outline"
-									size="icon"
-									type="button"
-									onclick={() => copy(file.content())}
-									title="Copy to clipboard"
-								>
-								<div class="sr-only">Copy to clipboard</div>
-									<ClipboardCopyIcon />
-								</Button>
-								<Button
-									size="icon"
-									type="button"
-									onclick={() =>
-										download(file.content(), {
-											mimeType: file.mime,
-											filename: file.name
-										})}
-										title="Download {file.name}"
-								>
-								<div class="sr-only">Download {file.name}</div>
-
-									<DownloadIcon />
-								</Button>
-							</div>
-						{/each}
-					</div>
-				</section>
-
-				<!-- <fieldset>
-				<legend>SVG</legend>
-				<button
-					type="button"
-					on:click={() =>
-						download($display, {
-							mimeType: 'image/svg+xml',
-							filename: `superellipse-${width}x${height}.svg`
-						})}>Download</button
-				>
-				<button type="button" on:click={() => copy(display)}>Copy</button>
-			</fieldset>
-
-			<fieldset>
-				<legend>SVG Clip Path</legend>
-				<button
-					on:click={() =>
-						download(drawClipPath(width, height, points), {
-							mimeType: 'image/svg+xml',
-							filename: `superellipse-${width}x${height}.svg`
-						})}>Download</button
-				>
-				<button on:click={() => copy(drawClipPath(width, height, points))}>Copy</button>
-			</fieldset>
-
-			 -->
-
-				<Button
-					type="button"
-					variant="secondary"
-					onclick={() => {
-						$formData = { ...defaults };
-					}}>Reset</Button
-				>
-			</form>
-		</CardContent>
-	</Card>
+<svelte:window onkeydown={key} />
+<div class="editor">
+	<header>
+		<img src="/favicon.svg" width="34" height="34" alt="" />
+		<h1>Superellipse</h1>
+		<button
+			title="Undo (Ctrl / ⌘ Z)"
+			aria-label="Undo"
+			disabled={!past.length}
+			onclick={() => navigate()}><Undo /></button
+		>
+		<button
+			title="Redo (Ctrl / ⌘ Shift Z)"
+			aria-label="Redo"
+			disabled={!future.length}
+			onclick={() => navigate(true)}><Redo /></button
+		>
+		<span class="divider"></span>
+		<button title="Toggle theme" aria-label="Dark mode" aria-pressed={dark} onclick={theme}>
+			{#if dark}<Sun />{:else}<Moon />{/if}
+		</button>
+		<button class="share" title="Copy a shareable link" onclick={share}><Link />Share</button>
+	</header>
+	<main>
+		<ShapePreview {shape} {animatePower} />
+		<aside aria-label="Editor controls">
+			<ShapeControls {shape} {change} {notify} />
+			<ExportPanel {shape} {change} {notify} />
+		</aside>
+	</main>
+	<div class="notice" role="status">{message}</div>
+	<dialog bind:this={linkDialog} aria-label="Share settings">
+		<h2>Share settings</h2>
+		<p>Copy this link to share your settings. Uploaded images stay on your device.</p>
+		<input
+			type="text"
+			readonly
+			value={link}
+			aria-label="Share link"
+			class="field"
+			onfocus={(e) => e.currentTarget.select()}
+		/>
+		<button class="primary wide" onclick={() => linkDialog.close()}>Done</button>
+	</dialog>
 </div>
 
-<style lang="postcss">
-	@reference "tailwindcss";
-
-	:global(.svg-container svg) {
-		margin: 0 auto;
-		max-width: 100%;
-		max-height: 512px;
+<style>
+	.editor {
+		height: 100dvh;
+		display: flex;
+		flex-direction: column;
+		background: var(--paper);
+		color: var(--ink);
 	}
-
-	:global(.svg-container path) {
-		fill: var(--color-primary);
+	header {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 0 26px;
+		height: 68px;
+		flex-shrink: 0;
+		border-bottom: 1px solid var(--border);
+	}
+	h1 {
+		font-size: 20px;
+		letter-spacing: -0.8px;
+		font-weight: 690;
+		margin: 0 auto 0 4px;
+	}
+	header .divider {
+		margin: 0 9px;
+	}
+	.share {
+		margin-left: 10px;
+		border: 1px solid var(--border);
+		padding: 0 14px;
+		height: 36px;
+		font-weight: 580;
+		box-shadow: 0 1px 2px #141c2809;
+	}
+	main {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 382px;
+		flex: 1;
+		min-height: 0;
+	}
+	aside {
+		display: flex;
+		flex-direction: column;
+		overflow: auto;
+		border-left: 1px solid var(--border);
+		scrollbar-width: thin;
+	}
+	.notice:not(:empty) {
+		position: fixed;
+		bottom: 24px;
+		left: 50%;
+		transform: translateX(-50%);
+		border-radius: 10px;
+		padding: 13px 20px;
+		box-shadow: 0 3px 20px #0001;
+		background: var(--ink);
+		color: var(--paper);
+		font-weight: 550;
+		z-index: 2;
+		text-align: center;
+	}
+	dialog .wide {
+		margin-top: 16px;
+	}
+	@media (max-width: 1000px) {
+		main {
+			grid-template-columns: minmax(0, 1fr) 352px;
+		}
+	}
+	@media (max-width: 740px) {
+		.editor {
+			height: auto;
+			min-height: 100dvh;
+		}
+		main {
+			display: block;
+		}
+		aside {
+			border: 0;
+			border-top: 1px solid var(--border);
+			overflow: visible;
+		}
+		header {
+			height: 58px;
+			padding: 0 12px;
+			gap: 2px;
+		}
+		h1 {
+			font-size: 17px;
+		}
+		header img {
+			width: 28px;
+			height: 28px;
+		}
+		header .divider {
+			margin: 0 3px;
+		}
+		.share {
+			margin-left: 3px;
+			padding: 0 9px;
+		}
+		.notice:not(:empty) {
+			width: max-content;
+			max-width: 90%;
+		}
+	}
+	@media (max-width: 380px) {
+		header .divider,
+		.share :global(svg) {
+			display: none;
+		}
+		header button {
+			min-width: 28px;
+		}
+	}
+	@media (max-height: 780px) and (min-width: 741px) {
+		header {
+			height: 56px;
+		}
 	}
 </style>

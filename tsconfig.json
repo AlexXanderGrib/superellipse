@@ -1,4 +1,10 @@
 {
+	"files": [
+		"playwright.config.ts",
+		"e2e/editor.spec.ts",
+		"e2e/load.spec.ts",
+		"src/service-worker.ts"
+	],
 	"extends": "./.svelte-kit/tsconfig.json",
 	"compilerOptions": {
 		"allowJs": true,

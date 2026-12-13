@@ -1,38 +1,63 @@
-# create-svelte
+# Superellipse
 
-Everything you need to build a Svelte project, powered by [`create-svelte`](https://github.com/sveltejs/kit/tree/master/packages/create-svelte).
+Design a superellipse, mask an image, or generate a reusable shape for the web. The editor runs in the browser and works offline after the first visit to a production build on HTTPS or localhost.
 
-## Creating a project
+## Design a shape
 
-If you're seeing this, you've probably already done this step. Congrats!
+Choose a preset or adjust the power N between 0.01 and 10. A power of 1 produces a diamond, 2 an ellipse, and 5 the rounded square used by the app icon. Very low powers produce thin, concave shapes that can become invisible at screen resolution.
 
-```bash
-# create a new project in the current directory
-npm create svelte@latest
+Set each dimension to 16–2048 pixels. The chain button locks the current ratio. Adjust the fill, turn it off for an outline, or drop a PNG, JPEG, WebP or AVIF onto the upload button. Images are center-cropped to cover the shape and downsampled to a maximum of 4096 pixels per side. The stroke fits within the requested dimensions.
 
-# create a new project in my-app
-npm create svelte@latest my-app
+- **Presets** saves named settings in this browser.
+- **Share** copies a URL with the current settings. For example, open `/?width=640&height=360&power=4`.
+- **Images** stay on your device. Links and saved presets omit the image. SVG, PNG, React and Svelte exports include it.
+
+## Export
+
+| Format    | Use                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| SVG       | A self-contained vector file, including the masked bitmap if present                                                                       |
+| PNG       | A raster export at 1× to 4× with transparent corners                                                                                       |
+| SVG path  | Path data for an SVG with the displayed width and height as its viewBox                                                                    |
+| Clip path | Inline the SVG definition in your HTML and apply the CSS reference shown in the editor                                                     |
+| CSS       | A class with percentage-based polygon clipping and native `corner-shape` where supported. Includes the fill, excludes the image and stroke |
+| React     | A JSX component. Masked images use React 18+ `useId`                                                                                       |
+| Svelte    | A Svelte component. Masked images use Svelte 5.20+ `$props.id()`                                                                           |
+
+Precision controls coordinate rounding. Clip paths use four extra decimal places because they use normalized coordinates. The preview size readout estimates the uncompressed SVG, including any embedded image.
+
+## Shortcuts
+
+| Keys                   | Action                                                          |
+| ---------------------- | --------------------------------------------------------------- |
+| Ctrl / Cmd + Z         | Undo                                                            |
+| Ctrl / Cmd + Shift + Z | Redo                                                            |
+| Ctrl / Cmd + S         | Download the selected format                                    |
+| + / −                  | Zoom relative to the fitted preview. Drag to pan when zoomed in |
+| 0                      | Reset zoom and center the shape                                 |
+
+## Development
+
+Use Node.js 22 or newer and pnpm 10. The package manager version is pinned in `package.json`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```bash
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+```sh
+pnpm check
+pnpm lint
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
 ```
 
-## Building
+Playwright starts a preview of the production build on port 4279. Set `CHROME_CHANNEL=chrome` to test with a local installation of Chrome instead. Deploy the contents of `build/` at the site root using a static host.
 
-To create a production version of your app:
+## Geometry
 
-```bash
-npm run build
-```
+The normalized curve satisfies `|x|^N + |y|^N = 1`. The generator fits cubic Bézier segments to one eighth of the curve and mirrors them. It subdivides where sampled error exceeds 0.04 pixels before rounding. Diamonds use straight segments and ellipses use exact SVG arcs. CSS uses `log2(N)` for the native superellipse parameter.
 
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://kit.svelte.dev/docs/adapters) for your target environment.
+The [project icon](static/favicon.svg) uses the outline of the E from [Montserrat Alternates Bold](https://fonts.google.com/specimen/Montserrat+Alternates) by The Montserrat Project Authors, licensed under the SIL Open Font License 1.1.
