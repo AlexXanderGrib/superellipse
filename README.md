@@ -38,23 +38,25 @@ Precision controls coordinate rounding. Clip paths use four extra decimal places
 
 ## Development
 
-Use Node.js 22 or newer and pnpm 10. The package manager version is pinned in `package.json`.
+Use Bun 1.5.0. The version is pinned in `package.json`.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
 ```sh
-pnpm check
-pnpm lint
-pnpm test
-pnpm build
-pnpm exec playwright install chromium
-pnpm test:e2e
+bun run check
+bun run lint
+bun run test
+bun run build
+bun run --bun playwright install chromium
+bun run test:e2e
 ```
 
 Playwright starts a preview of the production build on port 4279. Set `CHROME_CHANNEL=chrome` to test with a local installation of Chrome instead. Deploy the contents of `build/` at the site root using a static host.
+
+Cloudflare Pages builds with `bun run build`, publishes `build/`, and uses `BUN_VERSION=1.5.0`.
 
 ## Geometry
 
