@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translations } from '$lib/i18n';
 	import { onMount } from 'svelte';
 	import Link from '@lucide/svelte/icons/link-2';
 	import Unlink from '@lucide/svelte/icons/unlink-2';
@@ -19,6 +20,7 @@
 	} from '../../routes/schema';
 	import { upload } from '../../save';
 
+	const t = $derived(translations());
 	let {
 		shape,
 		change,
@@ -43,7 +45,7 @@
 					if (value && typeof item.name === 'string') saved.push({ name: item.name, value });
 				}
 		} catch {
-			notify('Saved presets could not be loaded');
+			notify(t.loadError);
 		}
 	});
 	function persist(next: typeof saved) {
@@ -52,7 +54,7 @@
 			saved = next;
 			return true;
 		} catch {
-			notify('Preset storage is unavailable');
+			notify(t.storageError);
 			return false;
 		}
 	}
@@ -61,7 +63,7 @@
 		if (persist([...saved, { name: name.trim(), value: settings(shape)! }])) {
 			name = '';
 			dialog.close();
-			notify('Preset saved');
+			notify(t.saved);
 		}
 	}
 	function update(key: 'width' | 'height' | 'power' | 'weight', field: HTMLInputElement) {
@@ -72,7 +74,7 @@
 			patch.width = key === 'width' ? value : Math.round(value * ratio);
 			patch.height = key === 'height' ? value : Math.round(value / ratio);
 			if (!settings({ ...shape, ...patch })) {
-				notify('Locked dimensions must both be between ' + SIZE_MIN + ' and ' + SIZE_MAX + ' px');
+				notify(t.limits(SIZE_MIN, SIZE_MAX));
 				return;
 			}
 		}
@@ -84,7 +86,7 @@
 		try {
 			change({ image: await upload(file), transparent: false });
 		} catch {
-			notify('Choose a valid PNG, JPEG, WebP or AVIF image');
+			notify(t.imageError);
 		} finally {
 			loading = false;
 		}
@@ -103,13 +105,13 @@
 
 <section>
 	<div class="row heading">
-		<h2>Shape</h2>
-		<button class="plain" title="Saved presets" onclick={() => dialog.showModal()}
-			><Bookmark />Presets</button
+		<h2>{t.shape}</h2>
+		<button class="plain" title={t.savedPresets} onclick={() => dialog.showModal()}
+			><Bookmark />{t.presets}</button
 		>
 		<button
-			aria-label="Reset settings"
-			title="Reset settings"
+			aria-label={t.reset}
+			title={t.reset}
 			onclick={() => {
 				ratio = null;
 				change({ ...defaults, image: undefined });
@@ -118,7 +120,7 @@
 	</div>
 	<ShapePresets power={shape.power} choose={(power) => change({ power })} />
 	<div class="row power">
-		<label for="power">Power <span class="muted">(N)</span></label>
+		<label for="power">{t.power} <span class="muted">(N)</span></label>
 		<input
 			id="power"
 			class="numeric"
@@ -138,7 +140,7 @@
 		max={N_MAX}
 		step=".01"
 		value={shape.power}
-		aria-label="Adjust power"
+		aria-label={t.adjustPower}
 		style:--progress={((shape.power - N_MIN) / (N_MAX - N_MIN)) * 100 + '%'}
 		oninput={(e) => update('power', e.currentTarget)}
 	/>
@@ -148,19 +150,19 @@
 			{#if key === 'height'}
 				<button
 					aria-pressed={ratio !== null}
-					aria-label="Lock aspect ratio"
-					title="Lock aspect ratio"
+					aria-label={t.lock}
+					title={t.lock}
 					onclick={() => (ratio = ratio ? null : shape.width / shape.height)}
 				>
 					{#if ratio}<Link />{:else}<Unlink />{/if}
 				</button>
 			{/if}
 			<label
-				>{field === 'width' ? 'Width' : 'Height'}
+				>{t[field]}
 				<span class="field"
 					><input
 						type="number"
-						aria-label={field === 'width' ? 'Width' : 'Height'}
+						aria-label={t[field]}
 						min={SIZE_MIN}
 						max={SIZE_MAX}
 						required
@@ -175,16 +177,16 @@
 </section>
 
 <section>
-	<h2>Appearance</h2>
+	<h2>{t.appearance}</h2>
 	{#each ['fill', 'stroke'] as type (type)}
 		{@const key = type === 'fill' ? 'fill' : 'stroke'}
-		{@const label = type === 'fill' ? 'Fill' : 'Stroke'}
+		{@const label = t[key]}
 		<div class="paint">
 			<label for={type}>{label}</label>
 			<div class="field">
 				<input
 					type="color"
-					aria-label={label + ' color'}
+					aria-label={key === 'fill' ? t.fillColor : t.strokeColor}
 					value={shape[key]}
 					oninput={(e) => color(key, e.currentTarget.value)}
 				/>
@@ -201,16 +203,16 @@
 				<label class="check"
 					><input
 						type="checkbox"
-						aria-label="No fill"
+						aria-label={t.noFill}
 						checked={shape.transparent}
 						onchange={(e) => change({ transparent: e.currentTarget.checked, image: undefined })}
-					/>None</label
+					/>{t.none}</label
 				>
 			{:else}
 				<label class="field"
 					><input
 						type="number"
-						aria-label="Stroke width"
+						aria-label={t.weight}
 						value={shape.weight}
 						min="0"
 						max="12"
@@ -243,20 +245,20 @@
 				load(e.dataTransfer?.files[0]);
 			}}
 		>
-			<ImagePlus />{loading ? 'Processing…' : shape.image ? 'Replace image' : 'Upload image'}
+			<ImagePlus />{loading ? t.processing : shape.image ? t.replace : t.upload}
 		</button>
 		{#if shape.image}<button
-				title="Remove image"
-				aria-label="Remove image"
+				title={t.removeImage}
+				aria-label={t.removeImage}
 				onclick={() => change({ image: undefined })}><X /></button
 			>{/if}
 	</div>
 </section>
 
-<dialog bind:this={dialog} aria-label="Saved presets">
+<dialog bind:this={dialog} aria-label={t.savedPresets}>
 	<div class="row heading">
-		<h2>Saved presets</h2>
-		<button aria-label="Close" onclick={() => dialog.close()}><X /></button>
+		<h2>{t.savedPresets}</h2>
+		<button aria-label={t.close} onclick={() => dialog.close()}><X /></button>
 	</div>
 	<form
 		onsubmit={(e) => {
@@ -267,14 +269,14 @@
 		<input
 			type="text"
 			class="field"
-			placeholder="Preset name"
-			aria-label="Preset name"
+			placeholder={t.presetName}
+			aria-label={t.presetName}
 			maxlength="40"
 			bind:value={name}
 		/>
-		<button class="primary" disabled={!name.trim()}>Save</button>
+		<button class="primary" disabled={!name.trim()}>{t.save}</button>
 	</form>
-	<p>Presets save shape and style settings on this device. Images stay out of presets.</p>
+	<p>{t.presetHelp}</p>
 	{#each saved as preset, i (preset)}
 		<div class="row">
 			<button
@@ -286,7 +288,7 @@
 				}}>{preset.name}</button
 			>
 			<button
-				aria-label={'Delete ' + preset.name}
+				aria-label={t.remove + ' ' + preset.name}
 				onclick={() => persist(saved.filter((_, index) => index !== i))}><X /></button
 			>
 		</div>
@@ -414,7 +416,7 @@
 	}
 	@media (max-width: 365px) {
 		.paint {
-			grid-template-columns: 48px minmax(0, 1fr) 68px;
+			grid-template-columns: 56px minmax(0, 1fr) 68px;
 			gap: 8px;
 		}
 	}

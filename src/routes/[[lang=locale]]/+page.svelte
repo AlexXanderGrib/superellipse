@@ -4,13 +4,29 @@
 	import Redo from '@lucide/svelte/icons/redo-2';
 	import Sun from '@lucide/svelte/icons/sun';
 	import Moon from '@lucide/svelte/icons/moon';
+	import Globe from '@lucide/svelte/icons/globe';
 	import Link from '@lucide/svelte/icons/link';
 	import ShapeControls from '$lib/components/ShapeControls.svelte';
 	import ShapePreview from '$lib/components/ShapePreview.svelte';
 	import ExportPanel from '$lib/components/ExportPanel.svelte';
-	import { defaults, settings, shareURL, readURL, type Shape } from './schema';
+	import { defaults, settings, sharePath, shareURL, readURL, type Shape } from '../schema';
+	import { translations } from '$lib/i18n';
+	import Guide from '$lib/components/Guide.svelte';
 
 	let shape = $state.raw<Shape>(defaults);
+	const t = $derived(translations());
+	const russian = $derived(t.lang === 'ru');
+	const origin = 'https://superellipse.xxhax.com';
+	const canonical = $derived(origin + (russian ? '/ru/' : '/'));
+	const alternate = $derived(russian ? '/' : '/ru/');
+	const language = $derived(russian ? 'English' : 'Русский');
+	const target = $derived(russian ? 'en' : 'ru');
+	const languageLink = $derived(shape === defaults ? alternate : sharePath(alternate, shape));
+
+	$effect(() => {
+		document.documentElement.lang = t.lang;
+	});
+
 	let past = $state.raw<Shape[]>([]);
 	let future = $state.raw<Shape[]>([]);
 	let group: string | undefined;
@@ -62,16 +78,17 @@
 			(event.target instanceof HTMLInputElement && ['text', 'number'].includes(event.target.type))
 		)
 			return;
-		if (['z', 'y'].includes(event.key.toLowerCase())) {
+		const shortcut = event.key.toLowerCase();
+		if (['z', 'y', 'я', 'н'].includes(shortcut)) {
 			event.preventDefault();
-			navigate(event.shiftKey || event.key.toLowerCase() === 'y');
+			navigate(event.shiftKey || shortcut === 'y' || shortcut === 'н');
 		}
 	}
 	async function share() {
 		link = shareURL(new URL(location.href), shape);
 		try {
 			await navigator.clipboard.writeText(link);
-			notify(shape.image ? 'Link copied without the local image' : 'Link copied to clipboard');
+			notify(shape.image ? t.copiedWithoutImage : t.copiedLink);
 		} catch {
 			linkDialog.showModal();
 		}
@@ -84,7 +101,7 @@
 		try {
 			localStorage.setItem('superellipse:theme', dark ? 'dark' : 'light');
 		} catch {
-			notify('Theme changed for this session');
+			notify(t.sessionTheme);
 		}
 	}
 	onMount(() => {
@@ -97,49 +114,80 @@
 	});
 </script>
 
+<svelte:head>
+	<title>{t.title}</title>
+	<meta name="description" content={t.description} />
+	<link rel="canonical" href={canonical} />
+	<link rel="alternate" hreflang="en" href={origin + '/'} />
+	<link rel="alternate" hreflang="ru" href={origin + '/ru/'} />
+	<link rel="alternate" hreflang="x-default" href={origin + '/'} />
+	<link rel="manifest" href={russian ? '/manifest.ru.json' : '/manifest.json'} />
+	<meta property="og:title" content={t.title} />
+	<meta property="og:description" content={t.description} />
+	<meta property="og:url" content={canonical} />
+	<meta property="og:type" content="website" />
+	<meta property="og:image" content={origin + '/icon-512x512.png'} />
+</svelte:head>
+
 <svelte:window onkeydown={key} />
 <div class="editor">
 	<header>
 		<img src="/favicon.svg" width="34" height="34" alt="" />
-		<h1>Superellipse</h1>
+		<h1>{t.brand}</h1>
 		<button
-			title="Undo (Ctrl / ⌘ Z)"
-			aria-label="Undo"
+			title={t.undo + ' (Ctrl / ⌘ Z)'}
+			aria-label={t.undo}
 			disabled={!past.length}
 			onclick={() => navigate()}><Undo /></button
 		>
 		<button
-			title="Redo (Ctrl / ⌘ Shift Z)"
-			aria-label="Redo"
+			title={t.redo + ' (Ctrl / ⌘ Shift Z)'}
+			aria-label={t.redo}
 			disabled={!future.length}
 			onclick={() => navigate(true)}><Redo /></button
 		>
 		<span class="divider"></span>
-		<button title="Toggle theme" aria-label="Dark mode" aria-pressed={dark} onclick={theme}>
+		<Guide power={shape.power} choose={(power) => change({ power })} />
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- Kit 2.21 predates resolve(), and both locale paths are root-relative. -->
+		<a
+			class="language"
+			href={languageLink}
+			lang={target}
+			hreflang={target}
+			title={language}
+			aria-label={language}
+			data-sveltekit-noscroll
+		>
+			<Globe />{target.toUpperCase()}
+		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		<button title={t.theme} aria-label={t.dark} aria-pressed={dark} onclick={theme}>
 			{#if dark}<Sun />{:else}<Moon />{/if}
 		</button>
-		<button class="share" title="Copy a shareable link" onclick={share}><Link />Share</button>
+		<button class="share" title={t.shareTitle} aria-label={t.share} onclick={share}
+			><Link /><span>{t.share}</span></button
+		>
 	</header>
 	<main>
 		<ShapePreview {shape} {animatePower} />
-		<aside aria-label="Editor controls">
+		<aside aria-label={t.controls}>
 			<ShapeControls {shape} {change} {notify} />
 			<ExportPanel {shape} {change} {notify} />
 		</aside>
 	</main>
 	<div class="notice" role="status">{message}</div>
-	<dialog bind:this={linkDialog} aria-label="Share settings">
-		<h2>Share settings</h2>
-		<p>Copy this link to share your settings. Uploaded images stay on your device.</p>
+	<dialog bind:this={linkDialog} aria-label={t.shareSettings}>
+		<h2>{t.shareSettings}</h2>
+		<p>{t.shareHelp}</p>
 		<input
 			type="text"
 			readonly
 			value={link}
-			aria-label="Share link"
+			aria-label={t.shareLink}
 			class="field"
 			onfocus={(e) => e.currentTarget.select()}
 		/>
-		<button class="primary wide" onclick={() => linkDialog.close()}>Done</button>
+		<button class="primary wide" onclick={() => linkDialog.close()}>{t.done}</button>
 	</dialog>
 </div>
 
@@ -168,6 +216,29 @@
 	}
 	header .divider {
 		margin: 0 9px;
+	}
+
+	.language {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0 9px;
+		gap: 6px;
+		height: 32px;
+		border-radius: 8px;
+		font-size: 13px;
+		font-weight: 560;
+		text-decoration: none;
+		color: var(--icon);
+	}
+	.language :global(svg) {
+		width: 16px;
+		height: 16px;
+	}
+	@media (hover: hover) {
+		.language:hover {
+			background: var(--hover);
+		}
 	}
 	.share {
 		margin-left: 10px;
@@ -230,7 +301,8 @@
 			padding: 0 12px;
 			gap: 2px;
 		}
-		header button {
+		header button,
+		.language {
 			min-width: 36px;
 			height: 36px;
 		}
@@ -241,25 +313,41 @@
 			width: 28px;
 			height: 28px;
 		}
-		header .divider {
-			margin: 0 3px;
+		header .divider,
+		.language :global(svg),
+		.share span {
+			display: none;
+		}
+		.language {
+			padding: 0;
 		}
 		.share {
 			margin-left: 3px;
-			padding: 0 9px;
+			padding: 0;
 		}
 		.notice:not(:empty) {
 			width: max-content;
 			max-width: 90%;
 		}
 	}
-	@media (max-width: 380px) {
-		header .divider,
-		.share :global(svg) {
+	@media (min-width: 360px) and (max-width: 410px) {
+		header img {
 			display: none;
 		}
-		header button {
-			min-width: 32px;
+		h1 {
+			margin-left: 0;
+		}
+	}
+	@media (max-width: 359px) {
+		h1 {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		header img {
+			margin-right: auto;
 		}
 	}
 	@media (max-height: 780px) and (min-width: 741px) {

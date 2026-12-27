@@ -5,7 +5,12 @@ import { build, files, prerendered, version } from '$service-worker';
 const worker = self as unknown as ServiceWorkerGlobalScope;
 const prefix = 'superellipse-' + worker.registration.scope + '-';
 const cacheName = prefix + version;
-const assets = [...build, ...files, ...prerendered];
+// Only cache files needed by the editor. Leave the error document and crawler files to Pages.
+const assets = [
+	...build,
+	...files.filter((path) => /\.(png|svg|json)$/.test(path)),
+	...prerendered
+];
 worker.addEventListener('install', (event) => {
 	event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(assets)));
 });

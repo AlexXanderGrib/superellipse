@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translations } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import { Tween, prefersReducedMotion } from 'svelte/motion';
 	import { cubicOut } from 'svelte/easing';
@@ -10,6 +11,7 @@
 	import type { Shape } from '../../routes/schema';
 	import { svgSize, fillFor, pathFor } from '../../svg';
 
+	const t = $derived(translations());
 	let { shape, animatePower }: { shape: Shape; animatePower: boolean } = $props();
 	let grid = $state(true);
 	let outline = $state(false);
@@ -54,7 +56,7 @@
 </script>
 
 <svelte:window onkeydown={key} />
-<section class="stage" class:grid aria-label="Shape preview">
+<section class="stage" class:grid aria-label={t.preview}>
 	<div
 		class="surface"
 		class:pan={zoom > 1}
@@ -75,7 +77,7 @@
 			viewBox={'0 0 ' + shape.width + ' ' + shape.height}
 			style:transform={'translate(' + offset.x + 'px,' + offset.y + 'px)'}
 			role="img"
-			aria-label={'Superellipse, power ' + shape.power}
+			aria-label={t.curve + ' ' + shape.power.toLocaleString(t.lang)}
 		>
 			{#if shape.image}
 				<defs><clipPath id="preview-mask"><path d={path} /></clipPath></defs>
@@ -120,41 +122,40 @@
 	</div>
 	<div class="floating layers">
 		<button
-			title="Checkerboard background"
-			aria-label="Checkerboard background"
+			title={t.checkerboard}
+			aria-label={t.checkerboard}
 			aria-pressed={grid}
 			onclick={() => (grid = !grid)}><Grid /></button
 		>
 		<button
-			title="Reference outlines"
-			aria-label="Reference outlines"
+			title={t.outlines}
+			aria-label={t.outlines}
 			aria-pressed={outline}
 			onclick={() => (outline = !outline)}><SquareDashed /></button
 		>
 	</div>
 	<div class="floating zoom">
 		<button
-			title="Zoom out (−)"
-			aria-label="Zoom out"
+			title={t.zoomOut + ' (−)'}
+			aria-label={t.zoomOut}
 			disabled={zoom <= 0.25}
 			onclick={() => changeZoom(-0.25)}><Minus /></button
 		>
-		<button class="percent" title="Reset zoom" onclick={reset}>{Math.round(zoom * 100)}%</button>
+		<button class="percent" title={t.resetZoom} onclick={reset}>{Math.round(zoom * 100)}%</button>
 		<button
-			title="Zoom in (+)"
-			aria-label="Zoom in"
+			title={t.zoomIn + ' (+)'}
+			aria-label={t.zoomIn}
 			disabled={zoom >= 4}
 			onclick={() => changeZoom(0.25)}><Plus /></button
 		>
 		<span class="divider"></span>
-		<button title="Fit to canvas (0)" aria-label="Fit to canvas" onclick={reset}
-			><Maximize /></button
-		>
+		<button title={t.fit + ' (0)'} aria-label={t.fit} onclick={reset}><Maximize /></button>
 	</div>
 	<div class="floating stats">
-		{shape.width} × {shape.height} px <span class="divider"></span> SVG · {size > 1e6
-			? (size / 1e6).toFixed(1) + ' MB'
-			: (size / 1000).toFixed(1) + ' KB'}
+		{shape.width} × {shape.height} px <span class="divider"></span> SVG · {(
+			size / (size > 1e6 ? 1e6 : 1000)
+		).toLocaleString(t.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+		{size > 1e6 ? 'MB' : 'KB'}
 	</div>
 </section>
 

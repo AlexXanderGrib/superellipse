@@ -1,22 +1,16 @@
 <script lang="ts">
+	import { translations } from '$lib/i18n';
 	import { pathData } from '../../ellipse';
+	const t = $derived(translations());
 	let { power, choose }: { power: number; choose: (n: number) => void } = $props();
-	const presets = [
-		{ name: 'Star', n: 0.5 },
-		{ name: 'Diamond', n: 1 },
-		{ name: 'Circle', n: 2 },
-		{ name: 'Soft', n: 3 },
-		{ name: 'Squircle', n: 4 },
-		{ name: 'Round', n: 5 },
-		{ name: 'Boxy', n: 10 }
-	].map((item) => ({ ...item, path: pathData(32, 32, item.n, 2) }));
+	const presets = [0.5, 1, 2, 3, 4, 5, 10].map((n) => ({ n, path: pathData(32, 32, n, 2) }));
 </script>
 
 <div class="presets">
-	{#each presets as preset (preset.n)}
+	{#each presets as preset, i (preset.n)}
 		<button
 			aria-pressed={power === preset.n}
-			title={preset.name + ' · N = ' + preset.n}
+			title={t.presetNames[i] + ' · N = ' + preset.n.toLocaleString(t.lang)}
 			onclick={() => choose(preset.n)}
 		>
 			<span
@@ -24,7 +18,7 @@
 					><path d={preset.path} fill="currentColor" /></svg
 				></span
 			>
-			{preset.name}
+			{t.presetNames[i]}
 		</button>
 	{/each}
 </div>

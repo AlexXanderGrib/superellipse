@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translations } from '$lib/i18n';
 	import Download from '@lucide/svelte/icons/download';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Code from '@lucide/svelte/icons/code-xml';
@@ -7,6 +8,7 @@
 	import { download, png } from '../../save';
 	import type { Shape } from '../../routes/schema';
 
+	const t = $derived(translations());
 	let {
 		shape,
 		change,
@@ -16,6 +18,7 @@
 	let format = $state<Format>('SVG');
 	let scale = $state(1);
 	let job = $state<'copy' | 'save' | null>(null);
+	const formatName = $derived(t.formatName(format));
 	const busy = $derived(job !== null);
 	let dialog: HTMLDialogElement;
 	let showCode = $state(false);
@@ -48,13 +51,9 @@
 				if (encoded.status === 'rejected' || copied.status === 'rejected')
 					throw new Error('Copy failed');
 			} else await navigator.clipboard.writeText(code);
-			notify(kind + ' copied to clipboard');
+			notify(t.copied(t.formatName(kind)));
 		} catch {
-			notify(
-				encodingFailed
-					? 'PNG export failed. Try a smaller size.'
-					: 'Clipboard unavailable. Use the download button.'
-			);
+			notify(encodingFailed ? t.pngError : t.clipboardError);
 		} finally {
 			job = null;
 		}
@@ -73,13 +72,13 @@
 						});
 			download(blob, filename);
 		} catch {
-			notify('Export failed. Try a smaller size.');
+			notify(t.exportError);
 		} finally {
 			job = null;
 		}
 	}
 	function key(event: KeyboardEvent) {
-		if ((event.ctrlKey || event.metaKey) && event.key === 's') {
+		if ((event.ctrlKey || event.metaKey) && ['s', 'ы'].includes(event.key)) {
 			event.preventDefault();
 			if (!busy && !document.querySelector('dialog[open]')) save();
 		}
@@ -89,72 +88,73 @@
 <svelte:window onkeydown={key} />
 <section>
 	<div class="row heading">
-		<h2>Export</h2>
+		<h2>{t.export}</h2>
 		{#if format !== 'PNG'}<button
 				class="plain"
 				onclick={() => {
 					showCode = true;
 					dialog.showModal();
-				}}><Code />View code</button
+				}}><Code />{t.viewCode}</button
 			>{/if}
 	</div>
 	<div class="choices">
 		<label
-			>Format
+			>{t.format}
 			<select bind:value={format}
-				>{#each formats as kind (kind)}<option>{kind}</option>{/each}</select
+				>{#each formats as kind (kind)}<option value={kind}>{t.formatName(kind)}</option
+					>{/each}</select
 			>
 		</label>
 		{#if format === 'PNG'}
 			<label
-				>Scale<select bind:value={scale}
+				>{t.scale}<select bind:value={scale}
 					>{#each [1, 2, 3, 4] as factor (factor)}<option value={factor}>{factor}×</option
 						>{/each}</select
 				></label
 			>
 		{:else}
 			<label
-				>Precision<select
+				>{t.precision}<select
 					value={shape.precision}
 					onchange={(e) => change({ precision: Number(e.currentTarget.value) })}
 					>{#each [1, 2, 3, 4, 5] as digits (digits)}<option value={digits}
-							>{digits} decimal{digits === 1 ? '' : 's'}</option
+							>{t.decimals(digits)}</option
 						>{/each}</select
 				></label
 			>
 		{/if}
 	</div>
 	{#if format === 'PNG'}<p>
-			{shape.width * scale} × {shape.height * scale} px · Transparent background
+			{shape.width * scale} × {shape.height * scale} px · {t.transparent}
 		</p>
-	{:else if format === 'CSS'}<p>Shape and fill only. Includes a polygon fallback.</p>
+	{:else if format === 'CSS'}<p>{t.cssHelp}</p>
 	{:else if format === 'Clip path'}<p>
-			Inline the SVG, then apply <code>{clipExample(shape)}</code>
+			{t.clipHelp} <code>{clipExample(shape)}</code>
 		</p>
 	{:else if format === 'SVG path'}<p>
-			Path data only, for a {shape.width} × {shape.height} viewBox.
+			{t.pathHelp(shape.width, shape.height)}
 		</p>{/if}
 	<div class="row actions">
-		<button class="primary wide" disabled={busy} title="Download (Ctrl / ⌘ S)" onclick={save}
-			><Download />{job === 'save' ? 'Exporting…' : 'Download ' + format}</button
+		<button class="primary wide" disabled={busy} title={t.download + ' (Ctrl / ⌘ S)'} onclick={save}
+			><Download />{job === 'save' ? t.exporting : t.download + ' ' + formatName}</button
 		>
 		<button
 			class="secondary"
 			disabled={busy}
-			title={'Copy ' + format}
-			aria-label={'Copy ' + format}
+			title={t.copy + ' ' + formatName}
+			aria-label={t.copy + ' ' + formatName}
 			onclick={copy}><Copy /></button
 		>
 	</div>
 </section>
-<dialog bind:this={dialog} aria-label="Export code" onclose={() => (showCode = false)}>
+<dialog bind:this={dialog} aria-label={t.exportCode} onclose={() => (showCode = false)}>
 	<div class="row heading">
-		<h2>{format} code</h2>
-		<button aria-label="Close" onclick={() => dialog.close()}><X /></button>
+		<h2>{t.codeHeading(formatName)}</h2>
+		<button aria-label={t.close} onclick={() => dialog.close()}><X /></button>
 	</div>
 	<textarea
 		readonly
-		aria-label="Code"
+		aria-label={t.code}
 		value={showCode ? code : ''}
 		onfocus={(e) => e.currentTarget.select()}
 	></textarea>
@@ -163,13 +163,16 @@
 		onclick={() => {
 			copy();
 			dialog.close();
-		}}><Copy />Copy {format}</button
+		}}><Copy />{t.copy} {formatName}</button
 	>
 </dialog>
 
 <style>
 	section {
 		margin-top: auto;
+	}
+	p {
+		overflow-wrap: anywhere;
 	}
 	.choices {
 		display: grid;

@@ -3,6 +3,7 @@
 		"playwright.config.ts",
 		"e2e/editor.spec.ts",
 		"e2e/load.spec.ts",
+		"e2e/locales.spec.ts",
 		"src/service-worker.ts"
 	],
 	"extends": "./.svelte-kit/tsconfig.json",

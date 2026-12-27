@@ -50,9 +50,12 @@ export function readURL(url: URL) {
 	return v.parse(schema, Object.fromEntries(values));
 }
 
+export function sharePath(pathname: string, shape: Shape) {
+	const query = new URLSearchParams();
+	for (const [key, value] of Object.entries(v.parse(schema, shape))) query.set(key, String(value));
+	return pathname + '?' + query;
+}
+
 export function shareURL(url: URL, shape: Shape) {
-	const link = new URL(url.pathname, url.origin);
-	for (const [key, value] of Object.entries(v.parse(schema, shape)))
-		link.searchParams.set(key, String(value));
-	return link.href;
+	return url.origin + sharePath(url.pathname, shape);
 }

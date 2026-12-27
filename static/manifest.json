@@ -1,4 +1,6 @@
 {
+	"id": "/",
+	"lang": "en",
 	"name": "Superellipse Generator",
 	"short_name": "Superellipse",
 	"background_color": "#ffffff",

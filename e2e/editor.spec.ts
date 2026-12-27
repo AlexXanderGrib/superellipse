@@ -90,7 +90,7 @@ test('shared URLs work offline and keep local images private', async ({ page, co
 	await page.goto(link);
 	await page.reload();
 	await expect(page.locator('#power')).toHaveValue('3.25');
-	await expect(page.getByText('Upload image')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Upload image' })).toBeVisible();
 });
 
 test('mobile layout fits and supports dark mode', async ({ page }) => {

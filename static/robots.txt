@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://superellipse.xxhax.com/sitemap.xml
