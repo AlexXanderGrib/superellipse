@@ -12,7 +12,7 @@ const en = {
 	theme: 'Toggle theme',
 	dark: 'Dark mode',
 	sessionTheme: 'Theme changed for this session',
-	share: 'Share',
+	share: 'Share link',
 	shareTitle: 'Copy a shareable link',
 	copiedLink: 'Link copied to clipboard',
 	copiedWithoutImage: 'Link copied without the local image',

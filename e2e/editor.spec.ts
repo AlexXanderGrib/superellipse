@@ -82,7 +82,7 @@ test('shared URLs work offline and keep local images private', async ({ page, co
 	await page.locator('#power').fill('3.25');
 	await page.locator('#image').setInputFiles('static/icon-180x180.png');
 	await page.getByText('Replace image').waitFor();
-	await page.getByText('Share', { exact: true }).click();
+	await page.getByRole('button', { name: 'Share link' }).click();
 	const link = await page.evaluate(() => navigator.clipboard.readText());
 	expect(link).toContain('power=3.25');
 	expect(link).not.toContain('image');

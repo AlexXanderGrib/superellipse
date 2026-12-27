@@ -168,6 +168,10 @@
 </dialog>
 
 <style>
+	.heading .plain {
+		min-width: 112px;
+		justify-content: flex-start;
+	}
 	section {
 		margin-top: auto;
 	}

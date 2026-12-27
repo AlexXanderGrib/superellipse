@@ -296,6 +296,10 @@
 </dialog>
 
 <style>
+	.heading .plain {
+		min-width: 84px;
+		justify-content: flex-start;
+	}
 	.power {
 		margin: 20px 0 5px;
 	}

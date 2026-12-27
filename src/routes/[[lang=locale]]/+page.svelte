@@ -243,10 +243,23 @@
 	.share {
 		margin-left: 10px;
 		border: 1px solid var(--border);
-		padding: 0 14px;
+		padding: 0 12px;
 		height: 36px;
 		font-weight: 580;
 		box-shadow: 0 1px 2px #141c2809;
+	}
+	/* Reserve room for both languages so the switch stays under the pointer. */
+	@media (min-width: 741px) {
+		.language {
+			width: 60px;
+			justify-content: flex-start;
+		}
+		.share {
+			width: 132px;
+		}
+		.share span {
+			flex: 1;
+		}
 	}
 	main {
 		display: grid;
@@ -322,7 +335,7 @@
 			padding: 0;
 		}
 		.share {
-			margin-left: 3px;
+			margin-left: 0;
 			padding: 0;
 		}
 		.notice:not(:empty) {

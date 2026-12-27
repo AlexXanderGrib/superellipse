@@ -55,6 +55,30 @@ test('publishes discovery files and rejects unsupported paths', async ({ request
 	}
 });
 
+test('switching language keeps toolbar buttons and sidebar actions in place', async ({ page }) => {
+	await page.goto('/', { waitUntil: 'networkidle' });
+	const positions = async () => {
+		await page.evaluate(() => document.fonts.ready);
+		return page
+			.locator('header > button, header > a, aside .heading button')
+			.evaluateAll((buttons) =>
+				buttons.map((button) => {
+					const { x, width } = button.getBoundingClientRect();
+					return [x, width, button.querySelector('svg')?.getBoundingClientRect().x];
+				})
+			);
+	};
+	for (const width of [1280, 741, 390, 360, 320]) {
+		await page.setViewportSize({ width, height: 800 });
+		const before = await positions();
+		await page.getByRole('link', { name: 'Русский' }).click();
+		await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+		expect(await positions(), `viewport width ${width}`).toEqual(before);
+		await page.getByRole('link', { name: 'English' }).click();
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+	}
+});
+
 test('switches language offline without losing the local photo or export settings', async ({
 	page,
 	context

@@ -199,6 +199,8 @@
 
 <style>
 	.guide {
+		min-width: 100px;
+		justify-content: flex-start;
 		padding: 0 10px;
 	}
 	dialog {
@@ -303,6 +305,7 @@
 	@media (max-width: 740px) {
 		.guide {
 			min-width: 36px;
+			justify-content: center;
 			height: 36px;
 			padding: 0;
 		}
